@@ -9,6 +9,8 @@ import toast from 'react-hot-toast'
 import { planosAPI, api } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import Layout from '../components/layout/Layout'
+import { rotuloPlanos } from '../lib/bnccEtapa'
+import { COBRANCA_ATIVA } from '../lib/cobranca'
 
 function StatCard({ icon: Icon, label, value, color }) {
   return (
@@ -26,7 +28,8 @@ function StatCard({ icon: Icon, label, value, color }) {
 }
 
 function PlanUsageBar({ usage, onUpgradeClick }) {
-  if (!usage) return null
+  // Lançamento sem cobrança: nada de barra de limite, trial ou "Assinar"
+  if (!usage || !COBRANCA_ATIVA) return null
 
   // Admin — sem barra
   if (usage.plan_type === 'admin') return null
@@ -149,7 +152,7 @@ export default function Dashboard() {
   }
 
   const handleNovoPlano = () => {
-    if (usage?.atingiu_limite) {
+    if (COBRANCA_ATIVA && usage?.atingiu_limite) {
       toast.error('Limite atingido. Faça upgrade para continuar.')
       navigate('/precos')
       return
@@ -199,7 +202,7 @@ export default function Dashboard() {
           <div className="px-6 py-4 border-b flex items-center justify-between"
             style={{ borderColor: 'var(--border)' }}>
             <h2 className="font-semibold" style={{ color: 'var(--navy)' }}>Meus Planos</h2>
-            <span className="badge badge-blue">{planos.length} planos</span>
+            <span className="badge badge-blue">{rotuloPlanos(planos.length)}</span>
           </div>
 
           {loading ? (

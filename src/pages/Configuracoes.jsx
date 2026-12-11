@@ -1,6 +1,7 @@
 // src/pages/Configuracoes.jsx
 import Layout from '../components/layout/Layout'
 import { useAuthStore } from '../store/authStore'
+import { COBRANCA_ATIVA } from '../lib/cobranca'
 
 export default function Configuracoes() {
   const { user } = useAuthStore()
@@ -17,7 +18,7 @@ export default function Configuracoes() {
               ['Disciplina', user?.disciplina || '—'],
               ['Escola', user?.escola || '—'],
               ['MASP', user?.masp || '—'],
-              ['Plano', user?.plano || 'Gratuito'],
+              ['Plano', COBRANCA_ATIVA ? (user?.plano || 'Gratuito') : 'Gratuito (acesso completo)'],
             ].map(([label, valor]) => (
               <div key={label} className="flex gap-2">
                 <span className="text-slate-500 w-32">{label}:</span>

@@ -14,6 +14,7 @@ import Configuracoes from './pages/Configuracoes'
 
 import Precos from './pages/Precos'
 import PagamentoSucesso from './pages/PagamentoSucesso'
+import { COBRANCA_ATIVA } from './lib/cobranca'
 
 function PrivateRoute({ children }) {
   const token = useAuthStore((s) => s.token)
@@ -66,8 +67,8 @@ export default function App() {
         <Route path="/plano/:id" element={<PrivateRoute><PlanoForm /></PrivateRoute>} />
         <Route path="/admin" element={<PrivateRoute><Admin /></PrivateRoute>} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/precos" element={<Precos />} />
-        <Route path="/pagamento/sucesso" element={<PrivateRoute><PagamentoSucesso /></PrivateRoute>} />
+        <Route path="/precos" element={COBRANCA_ATIVA ? <Precos /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/pagamento/sucesso" element={COBRANCA_ATIVA ? <PrivateRoute><PagamentoSucesso /></PrivateRoute> : <Navigate to="/dashboard" replace />} />
          <Route path="/configuracoes" element={<PrivateRoute><Configuracoes /></PrivateRoute>} />
          </Routes>
     </BrowserRouter>

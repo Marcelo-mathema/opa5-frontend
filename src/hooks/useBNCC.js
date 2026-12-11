@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { api } from "../services/api";
+import { competenciasDaEtapa } from "../lib/bnccEtapa";
 
 // ── Cache em memória ──────────────────────────────────────────────────────────
 let _cacheHab = null;
@@ -52,11 +53,15 @@ async function carregarCompetencias() {
     });
   _loadingComp = true;
   try {
-    const { data } = await api.get("/api/bncc/competencias");
-    _cacheComp = data || {};
+    // Competências específicas dependem da ETAPA (ex.: Matemática EF tem 8, EM tem 5).
+    const [ef, em] = await Promise.all([
+      api.get("/api/bncc/competencias", { params: { nivel: "fundamental" } }),
+      api.get("/api/bncc/competencias", { params: { nivel: "medio" } }),
+    ]);
+    _cacheComp = { fundamental: ef.data || {}, medio: em.data || {} };
   } catch (e) {
     console.error("[useBNCC] competências:", e);
-    _cacheComp = {};
+    _cacheComp = { fundamental: {}, medio: {} };
   } finally {
     _loadingComp = false;
     notificar(_listenersComp);
@@ -189,34 +194,26 @@ export function useBNCC() {
   // ── COMPETÊNCIAS REAIS ────────────────────────────────────────────────────
   // Retorna texto formatado das competências específicas da disciplina.
   // Exemplo: "Competência 1: Reconhecer que a Matemática é uma ciência..."
+  // A etapa vem da série: sem série não há como saber se é EF ou EM.
   const getCompetenciasPorDisciplina = useCallback(
-    (disciplina) => {
-      if (!disciplina || !competencias[disciplina]) return "";
-      return competencias[disciplina]
+    (disciplina, serie) => {
+      const lista = competenciasDaEtapa(competencias, serie)[disciplina];
+      if (!disciplina || !lista) return "";
+      return lista
         .map((c) => `Competência Específica ${c.n}: ${c.t}`)
         .join("\n");
     },
     [competencias],
   );
 
-  // Atalho retrocompatível — PlanoForm chama getCompetenciasPorSerie(serie)
-  // mas agora precisamos da disciplina também. Se só receber serie,
-  // tentamos inferir; se impossível, retorna texto genérico.
   const getCompetenciasPorSerie = useCallback(
-    (serie, disciplina) => {
-      if (disciplina && competencias[disciplina]) {
-        return getCompetenciasPorDisciplina(disciplina);
-      }
-      if (!serie) return "";
-      // Sem disciplina informada: retorna genérico
-      return `Competências da BNCC para ${serie}.`;
-    },
-    [competencias, getCompetenciasPorDisciplina],
+    (serie, disciplina) => getCompetenciasPorDisciplina(disciplina, serie),
+    [getCompetenciasPorDisciplina],
   );
 
   return {
     todasHabilidades,
-    competencias, // objeto bruto: { "Matemática": [{n, t}, ...] }
+    competencias, // { fundamental: { "Matemática": [{n, t}] }, medio: { ... } }
     carregando,
     disciplinasDisponiveis,
     getSeriesPorDisciplina,

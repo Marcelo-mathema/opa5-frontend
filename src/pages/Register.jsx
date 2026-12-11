@@ -100,7 +100,7 @@ export default function Register() {
           </h1>
           <div className="flex flex-col gap-4">
             {[
-              { titulo: 'Plano gratuito', desc: '3 planos de aula por mês sem custo' },
+              { titulo: 'Gratuito', desc: 'Planos de aula sem custo e sem limite mensal' },
               { titulo: 'BNCC integrada', desc: 'Competências preenchidas automaticamente' },
               { titulo: 'IA para inclusão', desc: 'Relatórios SAA gerados em segundos' },
               { titulo: 'PDF profissional', desc: 'Com logo da sua escola incluída' },

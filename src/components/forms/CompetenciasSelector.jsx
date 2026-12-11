@@ -6,59 +6,78 @@
 // escolha é manual: mostramos as competências da disciplina e ele marca
 // as que a aula de fato mobiliza.
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { ChevronDown, Check, Info } from 'lucide-react'
+import { etapaDaSerie, competenciasDaEtapa, reconciliarGravadas } from '../../lib/bnccEtapa'
+
+const NOME_ETAPA = { fundamental: 'Ensino Fundamental', medio: 'Ensino Médio' }
 
 export default function CompetenciasSelector({
-  disciplina,        // string — disciplina atual do plano
-  competencias,      // objeto vindo do useBNCC: { "Matemática": [{n, t}, ...] }
+  disciplina,        // string — disciplina atual do plano (nome da base BNCC)
+  serie,             // string — série do plano; define a etapa (EF ou EM)
+  competencias,      // do useBNCC: { fundamental: {disc: [{n,t}]}, medio: {disc: [{n,t}]} }
   value,             // string — texto já salvo (ao editar um plano)
   onChange,          // (texto: string) => void
 }) {
   const [selecionadas, setSelecionadas] = useState([])
   const [aberto, setAberto] = useState(false)
-  const [inicializado, setInicializado] = useState(false)
+  const [tocado, setTocado] = useState(false)          // o professor já mexeu na seleção?
+  const [incompativeis, setIncompativeis] = useState([])
 
+  const etapa = etapaDaSerie(serie)
   const lista = useMemo(
-    () => (disciplina && competencias?.[disciplina]) || [],
-    [disciplina, competencias]
+    () => (disciplina && competenciasDaEtapa(competencias, serie)[disciplina]) || [],
+    [disciplina, competencias, serie]
   )
 
-  // Ao editar um plano, remarca as competências que já estavam salvas.
-  // Compara pelo número ("Competência Específica 3:") para não depender
-  // de o texto estar idêntico.
+  // Enquanto o professor não alterar nada, apenas REFLETE o que está gravado, sem
+  // reescrever o campo. Só remarca itens com mesmo número e mesmo texto da etapa atual;
+  // competências de outra etapa (planos antigos) ficam gravadas e geram aviso.
   useEffect(() => {
-    if (inicializado || !value || lista.length === 0) return
-    const numeros = [...value.matchAll(/Compet[êe]ncia\s+Espec[íi]fica\s+(\d+)/gi)]
-      .map(m => parseInt(m[1]))
-    if (numeros.length) setSelecionadas(numeros)
-    setInicializado(true)
-  }, [value, lista, inicializado])
+    if (tocado) return
+    const r = reconciliarGravadas(value, lista)
+    setSelecionadas(r.compativeis)
+    setIncompativeis(lista.length ? r.incompativeis : [])
+  }, [value, lista, tocado])
 
-  // Quando a disciplina muda, limpa a seleção anterior
-  useEffect(() => {
-    if (!inicializado) return
-    setSelecionadas([])
-  }, [disciplina])
-
-  // Propaga o texto formatado para o formulário
-  useEffect(() => {
-    if (lista.length === 0) return
-    const texto = lista
-      .filter(c => selecionadas.includes(c.n))
+  const aplicar = (novas) => {
+    setTocado(true)
+    setIncompativeis([])
+    setSelecionadas(novas)
+    onChange?.(lista
+      .filter(c => novas.includes(c.n))
       .map(c => `Competência Específica ${c.n}: ${c.t}`)
-      .join('\n')
-    onChange?.(texto)
-  }, [selecionadas, lista])
-
-  const alternar = (n) => {
-    setSelecionadas(prev =>
-      prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n].sort((a, b) => a - b)
-    )
+      .join('\n'))
   }
 
-  const marcarTodas = () => setSelecionadas(lista.map(c => c.n))
-  const limpar = () => setSelecionadas([])
+  // Troca de disciplina ou de etapa depois de o professor escolher: limpa a seleção.
+  const chaveAnterior = useRef(null)
+  useEffect(() => {
+    const chave = `${disciplina}|${etapa}`
+    if (tocado && chaveAnterior.current !== null && chaveAnterior.current !== chave) {
+      setSelecionadas([])
+      onChange?.('')
+    }
+    chaveAnterior.current = chave
+  }, [disciplina, etapa])
+
+  const alternar = (n) => aplicar(
+    selecionadas.includes(n)
+      ? selecionadas.filter(x => x !== n)
+      : [...selecionadas, n].sort((a, b) => a - b)
+  )
+  const marcarTodas = () => aplicar(lista.map(c => c.n))
+  const limpar = () => aplicar([])
+
+  if (disciplina && !etapa) {
+    return (
+      <div className="flex items-center gap-2 p-3 rounded-lg text-xs"
+        style={{ background: 'var(--slate)', color: 'var(--muted)' }}>
+        <Info size={14} className="flex-shrink-0" />
+        Selecione a série para ver as competências da etapa correspondente.
+      </div>
+    )
+  }
 
   if (!disciplina) {
     return (
@@ -75,13 +94,27 @@ export default function CompetenciasSelector({
       <div className="flex items-center gap-2 p-3 rounded-lg text-xs"
         style={{ background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e' }}>
         <Info size={14} className="flex-shrink-0" />
-        Competências de <strong>{disciplina}</strong> não cadastradas.
+        Competências de <strong>{disciplina}</strong> ({NOME_ETAPA[etapa]}) não cadastradas.
       </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-3">
+
+      {incompativeis.length > 0 && (
+        <div className="flex items-start gap-2 p-3 rounded-lg text-xs"
+          style={{ background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e' }}>
+          <Info size={14} className="flex-shrink-0 mt-0.5" />
+          <span>
+            Este plano tem {incompativeis.length === 1 ? '1 competência gravada que não pertence'
+              : `${incompativeis.length} competências gravadas que não pertencem`} ao
+            conjunto de {disciplina} do {NOME_ETAPA[etapa]}
+            ({incompativeis.map(c => `CE ${c.n}`).join(', ')}). O texto gravado é mantido
+            até você alterar a seleção abaixo.
+          </span>
+        </div>
+      )}
 
       {/* Cabeçalho com contador e ações */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -93,7 +126,7 @@ export default function CompetenciasSelector({
         >
           <ChevronDown size={15}
             className={`transition-transform ${aberto ? 'rotate-180' : ''}`} />
-          {aberto ? 'Ocultar' : 'Escolher'} competências de {disciplina}
+          {aberto ? 'Ocultar' : 'Escolher'} competências de {disciplina} — {NOME_ETAPA[etapa]}
           <span className="badge badge-teal ml-1">
             {selecionadas.length} de {lista.length}
           </span>

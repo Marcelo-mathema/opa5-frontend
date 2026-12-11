@@ -456,6 +456,7 @@ export default function PlanoForm() {
                 </div>
                 <CompetenciasSelector
                   disciplina={disciplinaBNCC}
+                  serie={serieAtual}
                   competencias={competencias}
                   value={getValues('competencias')}
                   onChange={(texto) => setValue('competencias', texto)}
